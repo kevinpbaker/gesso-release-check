@@ -1,7 +1,7 @@
 # Builds, signs and publishes the application for every desktop it runs on.
 #
 # Push a tag `v<version>`, where <version> is `app.version` in
-# electrobun.config.ts, and this builds the installers on five
+# electrobun.config.ts, and this builds the installers on four
 # runners (Hutch builds only for the machine it runs on), signs and
 # notarizes the macOS ones, signs the Windows ones, and puts all of it
 # on a draft GitHub Release. Publishing that draft is the release:
@@ -73,7 +73,8 @@ jobs:
           # project pins 2.0.1. When the pin moves, add
           # `{ target: macos-x64, runner: macos-15-intel }` here.
           - { target: win-x64, runner: windows-2025 }
-          - { target: win-arm64, runner: windows-11-arm }
+          # No Windows arm64: the Electrobun 2.0.1 bootstrap has no Hutch
+          # for win32-arm64. Windows on Arm can run the x64 build emulated.
           - { target: linux-x64, runner: ubuntu-24.04 }
           - { target: linux-arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}

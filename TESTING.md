@@ -44,7 +44,7 @@ workflow reads the identity out of the certificate.
 
 Actions, **Release**, Run workflow (or
 `gh workflow run release.yml -R kevinpbaker/gesso-release-check`).
-It builds on five runners and publishes nothing.
+It builds on four runners and publishes nothing.
 
 Passes when every build is green and the macOS build's **Check the
 signature (macOS)** step ran (not skipped): that step is `codesign
@@ -58,7 +58,7 @@ git tag v0.0.1 && git push origin v0.0.1
 ```
 
 Wait for **Release**, then open the draft under Releases. Expect a DMG,
-two Windows setup zips, two Linux `.tar.gz`, the `stable-*-update.json`
+a Windows setup zip, two Linux `.tar.gz`, the `stable-*-update.json`
 files, `.tar.zst` archives, `SHA256SUMS`. Press **Publish**.
 
 Install it:
