@@ -100,7 +100,9 @@ jobs:
       # Git Bash's GNU tar reads "C:\…" as a host and a path on it, and
       # both the Hutch bootstrap and the build unpack with whatever `tar`
       # comes first. Windows' own tar takes a drive. Only tar is put in
-      # front, since Windows' other tools would shadow Git Bash's.
+      # front, since Windows' other tools would shadow Git Bash's. Git
+      # Bash puts its own /usr/bin ahead of GITHUB_PATH, so the bash
+      # steps below put this directory first again themselves.
       - name: Windows' tar first (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -115,6 +117,7 @@ jobs:
       - name: Fetch Hutch
         shell: bash
         run: |
+          if [ "$RUNNER_OS" = Windows ]; then export PATH="$(cygpath -u "$RUNNER_TEMP")/windows-tar:$PATH"; fi
           npx --yes "electrobun@$ELECTROBUN_VERSION" --help >/dev/null
           bin=$(find "$HOME/.hutch/npm/electrobun/$ELECTROBUN_VERSION" -type d -name bin | head -n 1)
           test -n "$bin" || { echo "::error::No Hutch launcher under ~/.hutch/npm"; exit 1; }
@@ -202,6 +205,7 @@ jobs:
           ELECTROBUN_AZURE_SIGNING_ACCOUNT_NAME: ${{ vars.AZURE_SIGNING_ACCOUNT_NAME }}
           ELECTROBUN_AZURE_SIGNING_CERTIFICATE_PROFILE_NAME: ${{ vars.AZURE_SIGNING_CERTIFICATE_PROFILE_NAME }}
         run: |
+          if [ "$RUNNER_OS" = Windows ]; then export PATH="$(cygpath -u "$RUNNER_TEMP")/windows-tar:$PATH"; fi
           hutch run "${{ needs.version.outputs.script }}"
 
       # Hutch signs only what the config asks it to, and the config asks
