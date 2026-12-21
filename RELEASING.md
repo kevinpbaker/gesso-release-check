@@ -9,12 +9,12 @@ Push a tag `v<version>`, where `<version>` is `app.version` in
 `electrobun.config.ts`, and `.github/workflows/release.yml` builds on
 four runners, because Hutch builds only for the machine it runs on:
 
-| Platform      | Installer people download        | Signed by                           |
-| ------------- | -------------------------------- | ----------------------------------- |
-| macOS arm64   | `macos-arm64-<App>.dmg`          | Developer ID, notarized and stapled |
-| Windows x64   | `win-x64-<App>-Setup.zip`        | Azure Artifact Signing              |
-| Linux x64     | `linux-x64-<App>-Setup.tar.gz`   | nothing; see below                  |
-| Linux arm64   | `linux-arm64-<App>-Setup.tar.gz` | nothing; see below                  |
+| Platform    | Installer people download        | Signed by                           |
+| ----------- | -------------------------------- | ----------------------------------- |
+| macOS arm64 | `macos-arm64-<App>.dmg`          | Developer ID, notarized and stapled |
+| Windows x64 | `win-x64-<App>-Setup.zip`        | Azure Artifact Signing              |
+| Linux x64   | `linux-x64-<App>-Setup.tar.gz`   | nothing; see below                  |
+| Linux arm64 | `linux-arm64-<App>-Setup.tar.gz` | nothing; see below                  |
 
 Beside each installer are the files the updater reads:
 `stable-<os>-<arch>-update.json` (and its `-v2` twin), the whole
