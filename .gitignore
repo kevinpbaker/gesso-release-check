@@ -1,0 +1,12 @@
+node_modules
+dist
+build
+# What `hutch run build` writes for a release: installers, update archives, patches.
+artifacts
+.cottontail-tmp
+*.local
+.DS_Store
+
+# Written by `hutch electrobun prepare`, and rewritten whenever the
+# Electrobun version in hutch.config.ts changes.
+.hutch

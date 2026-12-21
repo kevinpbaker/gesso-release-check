@@ -1,0 +1,157 @@
+/**
+ * The main process: the application's state, and the windows that
+ * replicate it.
+ *
+ * Nothing about a component, a layout or a pixel appears in this file,
+ * and nothing about a window appears in the render worker. What the
+ * two sides share is the channel token in `src/shared/Counter.ts`.
+ *
+ * A second window is free: `createDesktopApp` serves the same
+ * observables to every window it opens, each with its own record of
+ * what that window has already seen, so two windows agree by
+ * construction rather than by synchronising.
+ */
+import * as ffi from 'bun:ffi';
+import Electrobun, { ApplicationMenu, BrowserView, BrowserWindow, ContextMenu, Utils } from 'electrobun/main';
+import { BehaviorSubject, map } from 'rxjs';
+
+import type { GessoFrame } from 'gesso-electrobun';
+import {
+  createDesktopApp,
+  electrobunNative,
+  messageBoxConfirm,
+  serveDesktopAgent,
+  standardMenu,
+  systemColorScheme,
+  windowsChannel,
+  withWindowRoute
+} from 'gesso-electrobun/desktop';
+import { serve } from 'gesso-framework';
+
+import { Counter } from '../shared/Counter';
+// Describes the channels for agents. Written by `hutch run channels`.
+import '../shared/channels.described';
+import type { GessoWindowRPC } from '../shared/rpc';
+import { startUpdates } from './updates';
+
+// Without an Edit menu, macOS sends ⌘V and ⌘C nowhere, and text fields cannot be pasted into.
+ApplicationMenu.setApplicationMenu(standardMenu('Gesso app'));
+
+/** The application's whole state, in the process that owns it. */
+const count = new BehaviorSubject(0);
+
+/**
+ * The appearance every window is told about.
+ *
+ * It starts as the desktop's own and follows it when it changes, read
+ * here because a window cannot be trusted to know: WebKitGTK reports
+ * light on a desktop made dark through its settings rather than its GTK
+ * theme. The Dark switch in the window sets it too, until the desktop
+ * next changes.
+ */
+const dark = new BehaviorSubject(true);
+systemColorScheme().subscribe(scheme => dark.next(scheme === 'dark'));
+
+/** The counter, served to every window and to AI agents alike. */
+const counter = serve(Counter, {
+  view: { count, dark },
+  commands: {
+    increment: (by: number) => count.next(count.value + by),
+    setDark: (next: boolean) => dark.next(next)
+  }
+});
+
+const app = createDesktopApp({
+  channels: window => [
+    counter,
+    // What a window opens another window through. Without it a screen
+    // would have to import this adapter to do it.
+    windowsChannel(app, window)
+  ],
+  open: (receive, handle) => {
+    const rpc = BrowserView.defineRPC<GessoWindowRPC>({
+      maxRequestTime: 30_000,
+      handlers: {
+        requests: {},
+        // Wired before the window exists, because the first handshake
+        // arrives as soon as the page loads and a lost handshake is a
+        // window that never replicates anything.
+        messages: { gessoFrame: (frame: GessoFrame) => receive(frame) }
+      }
+    });
+    const window = new BrowserWindow({
+      title: 'gesso-release-check',
+      // The route a Cmd-click asked for, if any, for the window to
+      // start at; see `windowRoute` in the view.
+      url: withWindowRoute('views://mainview/index.html', handle.route),
+      frame: { width: 460, height: 360, x: 100 + handle.id * 60, y: 120 + handle.id * 40 },
+      rpc
+    });
+    return {
+      send: (frame: GessoFrame) => window.webview.rpc?.send.gessoFrame(frame),
+      close: () => window.close(),
+      // With `ffi` below, the title bar is drawn in the page's appearance.
+      nativeWindow: window.ptr
+    };
+  },
+  colorScheme: dark.pipe(map(on => (on ? 'dark' : 'light'))),
+  // What a screen's `NativeService` is answered with: Electrobun's file
+  // dialog, clipboard, notifications and menus, and the urls the
+  // operating system opens the application at (`app.urlSchemes` in
+  // electrobun.config.ts). A menu a screen sets replaces the one above.
+  native: electrobunNative({
+    Utils,
+    ApplicationMenu,
+    ContextMenu,
+    events: Electrobun.events,
+    readFile: path => Bun.file(path).bytes()
+  }),
+  // For the title bar, on macOS: this package does not import `bun:ffi` itself.
+  ffi,
+  onOpenUrl: url => {
+    // The application decides what it is willing to hand to the
+    // operating system; the adapter only carries the request.
+    if (url.startsWith('https://')) {
+      Utils.openExternal(url);
+    }
+  },
+  onLastWindowClosed: () => {
+    // A desktop application usually stops here. One with a tray or a
+    // menu bar would not, which is why this is a callback and not an
+    // exit the adapter takes on its own.
+    process.exit(0);
+  }
+});
+
+app.openWindow();
+
+/**
+ * The same channel, served to AI agents over MCP on this machine.
+ *
+ * An agent such as Claude Code connects with the line this prints, then
+ * reads the count and sends `increment` and `setDark` the way a window
+ * does, and the windows follow. A command marked `@confirm` in the
+ * contract is put to the person with the native dialog first.
+ * `channels.described.ts`, imported above, is what tells the agent what
+ * each command is for; `hutch run channels` rewrites it after a contract
+ * changes, and every other script does so first.
+ */
+const agent = serveDesktopAgent([counter], {
+  name: 'gesso-release-check',
+  confirm: messageBoxConfirm(Utils.showMessageBox)
+});
+console.log(`AI agents can connect: claude mcp add --transport http gesso-release-check ${agent.url}`);
+
+/**
+ * A released build keeps itself current: shortly after launch and then
+ * every six hours it looks for a newer release on its own channel,
+ * downloads it in the background, and asks before restarting into it.
+ * On a Mac it first refuses one not signed by this build's own Apple
+ * team; `./updates.ts` says how.
+ *
+ * It looks nowhere in `hutch run dev`, and nowhere in a build made
+ * without `RELEASE_BASE_URL` (see `electrobun.config.ts`), so it is
+ * safe to leave on while you work. It returns `checkNow()`, which is
+ * what a "Check for Updates…" menu item would call.
+ */
+startUpdates('gesso-release-check');

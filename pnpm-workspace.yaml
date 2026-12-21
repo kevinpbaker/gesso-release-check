@@ -1,0 +1,14 @@
+# The tarballs in vendor/ again, for pnpm.
+#
+# This project was scaffolded with --local, so the packed gesso-*
+# packages ask each other for version ranges the registry would
+# answer with a different copy. npm reads the `overrides` in
+# package.json; pnpm 11 reads only this file. To move to the
+# published packages: delete vendor/, this file and `overrides`,
+# and put version ranges back.
+overrides:
+  'gesso-core': 'file:vendor/gesso-core-0.12.0.tgz'
+  'gesso-framework': 'file:vendor/gesso-framework-0.12.0.tgz'
+  'gesso-components': 'file:vendor/gesso-components-0.12.0.tgz'
+  'gesso-electrobun': 'file:vendor/gesso-electrobun-0.12.0.tgz'
+  'gesso-vite-plugin': 'file:vendor/gesso-vite-plugin-0.12.0.tgz'
